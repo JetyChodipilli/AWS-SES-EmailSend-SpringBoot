@@ -1,0 +1,8 @@
+com\example\springsesemail\config\AwsSesConfig.class
+com\example\springsesemail\repository\EmailRepository.class
+com\example\springsesemail\SpringSesEmailApplication.class
+com\example\springsesemail\service\EmailService.class
+com\example\springsesemail\dto\EmailRequest.class
+com\example\springsesemail\controller\EmailController.class
+com\example\springsesemail\dto\EmailResponse.class
+com\example\springsesemail\entity\EmailEntity.class

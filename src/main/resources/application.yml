@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/ses_email_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: ses_user
+    password: securePassword
+  jpa:
+    database-platform: org.hibernate.dialect.MySQLDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+aws:
+ region: ${Region}
+ accessKeyId: ${my_key_id}
+ secretKey: ${my_key}
+
+
+server:
+  port: 8080
+
+logging:
+  level:
+    root: INFO
+
+mail:
+  source: jetychodipilli@gmail.com
