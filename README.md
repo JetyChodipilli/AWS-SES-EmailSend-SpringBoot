@@ -1,141 +1,98 @@
-# Spring Boot AWS SES Email Project
+# AWS SES Email Service — Spring Boot + MySQL
 
-## Overview
+I wanted a small email service where the database shows what happened, not just whether the HTTP request returned 200.
 
-This is a Spring Boot project that allows sending emails via **AWS SES** and stores email records in a MySQL database. The API returns structured JSON responses with `messageId` and `status`.
+The current flow is simple:
 
-## Features
+**save QUEUED → call AWS SES → save SENT or FAILED**
 
-* Send emails to any domain (requires SES production access)
-* Supports both plain text and HTML emails
-* Stores email history in MySQL
-* JSON responses for success/failure
-* Dockerized MySQL and Spring Boot application support
+## Flow
 
-## Requirements
-
-* Java 17+
-* Maven 3.8+
-* AWS account with SES access (verify sender or domain)
-* Docker (optional for MySQL and containerized app)
-
-## Project Structure
-
-```
-spring-ses-email/
-├── src/main/java/com/example/springsesemail/
-│   ├── config/
-│   │   └── AwsSesConfig.java
-│   ├── controller/
-│   │   └── EmailController.java
-│   ├── dto/
-│   │   ├── EmailRequest.java
-│   │   └── EmailResponse.java
-│   ├── entity/
-│   │   └── EmailEntity.java
-│   ├── repository/
-│   │   └── EmailRepository.java
-│   └── service/
-│       └── EmailService.java
-├── src/main/resources/
-│   ├── application.yml
-│   └── static/
-│       └── (optional frontend files)
-├── pom.xml
-├── Dockerfile
-└── docker-compose.yml
+```mermaid
+flowchart LR
+    A["POST /api/emails/send"] --> B["EmailController"]
+    B --> C["EmailService"]
+    C --> D[("MySQL: QUEUED")]
+    C --> E["AWS SES"]
+    E --> F[("MySQL: SENT + messageId")]
+    E -. "SES exception" .-> G[("MySQL: FAILED")]
 ```
 
-## Configuration
+## Endpoint
 
-Edit `src/main/resources/application.yml`:
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/emaildb
-    username: root
-    password: rootpassword
-    driver-class-name: com.mysql.cj.jdbc.Driver
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
-
-aws:
-  region: us-east-1
-  accessKeyId: YOUR_AWS_ACCESS_KEY
-  secretKey: YOUR_AWS_SECRET_KEY
-
-mail:
-  source: verified-sender@example.com
-
-server:
-  port: 8080
+```http
+POST /api/emails/send
+Content-Type: application/json
 ```
-
-**Note:** Replace `YOUR_AWS_ACCESS_KEY`, `YOUR_AWS_SECRET_KEY`, and `mail.source` with valid values. The `mail.source` email must be verified in SES.
-
-## Build & Run
-
-### Locally
-
-```bash
-mvn clean package
-java -jar target/spring-ses-email-1.0.0.jar
-```
-
-### Using Docker Compose
-
-```bash
-docker-compose up --build
-```
-
-The `docker-compose.yml` should contain services for:
-
-* MySQL database
-* Spring Boot app
-
-## API Endpoints
-
-### POST /api/emails/send
-
-Send an email.
-
-**Request:**
 
 ```json
 {
   "to": "recipient@example.com",
-  "subject": "Hello World",
-  "body": "This is a test email.",
+  "subject": "Hello",
+  "body": "Message body",
   "isHtml": false
 }
 ```
 
-**Success Response:**
+Successful response:
 
 ```json
 {
-  "messageId": "01020179f1a2c7d3-1234abcd-5678efgh",
+  "messageId": "ses-message-id",
   "status": "SENT"
 }
 ```
 
-**Failure Response:**
+The controller also rejects requests when `mail.source` is missing.
 
-```json
-{
-  "messageId": null,
-  "status": "FAILED: <error message>"
-}
+## Stack
+
+- Java 17
+- Spring Boot 3.2
+- Spring Web
+- Spring Data JPA
+- Bean Validation
+- AWS SDK v2 SES
+- MySQL
+- Maven
+
+## Configuration
+
+Use environment-backed values rather than committing AWS credentials.
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/ses_email_db
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+aws:
+  region: ${AWS_REGION}
+  accessKeyId: ${AWS_ACCESS_KEY_ID:}
+  secretKey: ${AWS_SECRET_ACCESS_KEY:}
+
+mail:
+  source: ${SES_FROM_ADDRESS}
 ```
 
-## Notes
+If the explicit key values are blank, the AWS client can fall back to the SDK's default credential provider chain.
 
-* If your SES account is in Sandbox, you can only send emails to verified recipients.
-* For production, use IAM roles or AWS Secrets Manager instead of storing credentials in `application.yml`.
+## Run
 
-## License
+```bash
+mvn clean package
+java -jar target/spring-ses-email-0.0.1-SNAPSHOT.jar
+```
 
-MIT License
+The sender address or domain must be verified in SES. SES sandbox accounts can only send to verified recipients.
+
+## Current rough edges
+
+- sending happens synchronously inside the request
+- there is no retry queue or outbox yet
+- the repository's local `application.yml` still carries development database defaults
+- delivery/bounce handling is not implemented
+- this service records the SES call result, not final inbox delivery
+
+Those are the next things I would address before treating it as production mail infrastructure.
